@@ -119,8 +119,12 @@ function addFinderPattern(matrix: boolean[][], startRow: number, startCol: numbe
 
   // Add separator (white area around finder pattern)
   for (let i = 0; i < 8; i++) {
-    if (startRow + 7 < matrix.length) matrix[startRow + 7][startCol + i] = false
-    if (startCol + 7 < matrix.length) matrix[startRow + i][startCol + 7] = false
+    if (startRow + 7 < matrix.length && startCol + i < matrix[0].length) {
+      matrix[startRow + 7][startCol + i] = false
+    }
+    if (startCol + 7 < matrix[0].length && startRow + i < matrix.length) {
+      matrix[startRow + i][startCol + 7] = false
+    }
   }
 }
 
