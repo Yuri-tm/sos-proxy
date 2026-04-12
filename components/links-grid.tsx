@@ -1,12 +1,11 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useState } from "react"
 import useSWR, { mutate } from "swr"
 import { LinkCard } from "./link-card"
 import { Spinner } from "@/components/ui/spinner"
 import { Button } from "@/components/ui/button"
 import { RefreshCw } from "lucide-react"
-import { createClient } from "@/lib/supabase/client"
 
 interface ProxyLink {
   id: string
@@ -33,34 +32,28 @@ function getUserIdentifier(): string {
   return identifier
 }
 
-const fetcher = async () => {
-  const supabase = createClient()
-  const { data, error } = await supabase
-    .from("proxy_links")
-    .select("*")
-    .order("created_at", { ascending: false })
-
-  if (error) throw error
-  return data as ProxyLink[]
+const fetcher = async (url: string) => {
+  const response = await fetch(url)
+  if (!response.ok) {
+    throw new Error('Failed to fetch links')
+  }
+  return response.json() as Promise<ProxyLink[]>
 }
 
-const fetchUserReactions = async () => {
+const fetchUserReactions = async (url: string) => {
   const userIdentifier = getUserIdentifier()
   if (!userIdentifier) return []
 
-  const supabase = createClient()
-  const { data, error } = await supabase
-    .from("link_reactions")
-    .select("link_id, reaction_type")
-    .eq("user_identifier", userIdentifier)
-
-  if (error) throw error
-  return data as UserReaction[]
+  const response = await fetch(`${url}?userIdentifier=${encodeURIComponent(userIdentifier)}`)
+  if (!response.ok) {
+    throw new Error('Failed to fetch reactions')
+  }
+  return response.json() as Promise<UserReaction[]>
 }
 
 export function LinksGrid() {
-  const { data: links, error, isLoading } = useSWR<ProxyLink[]>("proxy_links", fetcher)
-  const { data: userReactions } = useSWR<UserReaction[]>("user_reactions", fetchUserReactions)
+  const { data: links, error, isLoading } = useSWR<ProxyLink[]>("/api/links", fetcher)
+  const { data: userReactions } = useSWR<UserReaction[]>("/api/user-reactions", fetchUserReactions)
   const [isFetching, setIsFetching] = useState(false)
 
   const handleRefresh = async () => {
@@ -73,7 +66,7 @@ export function LinksGrid() {
         },
       })
       if (response.ok) {
-        await mutate("proxy_links")
+        await mutate("/api/links")
       }
     } catch (err) {
       console.error("Failed to refresh links:", err)
@@ -100,8 +93,8 @@ export function LinksGrid() {
       })
 
       if (response.ok) {
-        await mutate("proxy_links")
-        await mutate("user_reactions")
+        await mutate("/api/links")
+        await mutate("/api/user-reactions")
       }
     } catch (err) {
       console.error("Failed to react:", err)
@@ -125,7 +118,7 @@ export function LinksGrid() {
     return (
       <div className="flex flex-col items-center justify-center py-20 gap-4">
         <p className="text-destructive">Failed to load links</p>
-        <Button onClick={() => mutate("proxy_links")} variant="outline">
+        <Button onClick={() => mutate("/api/links")} variant="outline">
           Try Again
         </Button>
       </div>
